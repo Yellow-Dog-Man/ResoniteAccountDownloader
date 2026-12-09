@@ -9,6 +9,17 @@ updates:
     directory: "/" # Location of package manifests
     schedule:
       interval: "weekly"
+    ignore:
+      # Avalonia 12 needs a migration (ReactiveUI.Avalonia, no ReactiveUI.Fody); partial bumps crash at startup.
+      - dependency-name: "Avalonia*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "AsyncImageLoader.Avalonia"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "MessageBox.Avalonia"
+        update-types: ["version-update:semver-major"]
+      # 0.11 targets Avalonia 12.
+      - dependency-name: "Deadpikle.AvaloniaProgressRing"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: github-actions
     directory: /
