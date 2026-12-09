@@ -89,7 +89,7 @@ public class ResoniteAccountDownloadManager : IAccountDownloader
             // It'll store items owned by a user in a folder based on their User ID.
             local = new LocalAccountDataStore(Interface.Platform, Interface.CurrentUser.Id, config.FilePath, config.FilePath + "/Assets");
             var assets = new AssetDownloadCounter(local.AssetsPath);
-            var cloud = new CancellableCloudAccountDataStore(Interface, CancelTokenSource.Token, assets, LogFactory.CreateLogger<CloudAccountDataStore>());
+            var cloud = new AccountDownloaderAccountDataStore(Interface, CancelTokenSource.Token, assets, LogFactory.CreateLogger<CloudAccountDataStore>());
             Controller = new AccountTransferController(cloud, local, IdGen.CreateId(), libraryConfig)
             {
                 // SkyFrost.Base leaves this null, and Transfer() reads it for every group it downloads.

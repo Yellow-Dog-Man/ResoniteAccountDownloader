@@ -9,7 +9,8 @@ using System.Threading.Tasks;
 namespace ResoniteAccountDownloader.Services;
 
 /// <summary>
-/// A <see cref="CloudAccountDataStore"/> whose asset downloads can be stopped and counted.
+/// Adapts <see cref="CloudAccountDataStore"/> to the Account Downloader's needs: asset downloads can be stopped,
+/// and assets are counted for the progress screen.
 /// </summary>
 /// <remarks>
 /// <see cref="LocalAccountDataStore"/> downloads assets on its own background queue, which has no way to be cancelled.
@@ -18,12 +19,12 @@ namespace ResoniteAccountDownloader.Services;
 ///
 /// Every record the local store saves comes from this store first, so its asset manifest is counted here as it passes through.
 /// </remarks>
-public class CancellableCloudAccountDataStore : CloudAccountDataStore
+public class AccountDownloaderAccountDataStore : CloudAccountDataStore
 {
     private readonly CancellationToken _token;
     private readonly AssetDownloadCounter _assets;
 
-    public CancellableCloudAccountDataStore(SkyFrostInterface cloud, CancellationToken token, AssetDownloadCounter assets, ILogger<CloudAccountDataStore>? logger = null)
+    public AccountDownloaderAccountDataStore(SkyFrostInterface cloud, CancellationToken token, AssetDownloadCounter assets, ILogger<CloudAccountDataStore>? logger = null)
         : base(cloud, logger)
     {
         _token = token;
