@@ -68,7 +68,7 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="ReactiveUI.Fody" Version="19.5.41" />
     <!-- Avalonia.ReactiveUI 11.x is built against ReactiveUI 20 / Splat 15; newer versions fail at runtime (MissingMethodException) -->
-    <PackageReference Include="ReactiveUI.Validation" Version="4.1.1" />
+    <PackageReference Include="ReactiveUI.Validation" Version="9.0.0" />
     <PackageReference Include="PropertyChanged.Fody" Version="4.1.0" PrivateAssets="All" />
 
     <PackageReference Include="Splat" Version="15.5.3" />
