@@ -56,6 +56,12 @@ public class ResoniteAccountDownloadManager : IAccountDownloader
     // and easier to swap stuff in and out.
     private void SurfaceProgressMessage(string message)
     {
+        // SkyFrost only checks for cancellation between some phases. Others, such as the record audit log, run to the end
+        // regardless. Every phase posts progress messages, so stop the transfer here instead: the controller catches this
+        // and returns false. Thrown from the asset queue, it ends the queue and drops the jobs still waiting.
+        if (CancelTokenSource?.IsCancellationRequested == true)
+            throw new OperationCanceledException(CancelTokenSource.Token);
+
         Logger.LogInformation("Progress Message:{phase} - {message}", Controller?.Status.Phase ?? "Pending", message);
 
         ProgressMessageHandler?.Invoke(message);
@@ -172,6 +178,10 @@ public class ResoniteAccountDownloadManager : IAccountDownloader
         {
             // Every queued job now fails at once, so this only waits for downloads that were already in progress.
             await local.Complete().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (CancelTokenSource?.IsCancellationRequested == true && ex is OperationCanceledException or AggregateException { InnerException: OperationCanceledException })
+        {
+            // Expected: SurfaceProgressMessage ends the queue this way after a cancel.
         }
         catch (Exception ex)
         {
