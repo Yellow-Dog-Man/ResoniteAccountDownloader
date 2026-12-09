@@ -47,7 +47,7 @@
     <!-- Stay on Avalonia 11.x: Avalonia.ReactiveUI, Themes.Simple, Diagnostics, MessageBox.Avalonia and AvaloniaProgressRing
          are built for 11 and fail at runtime on 12 (TypeLoadException: CompiledBindingPathBuilder). Moving to 12 means
          replacing Avalonia.ReactiveUI with ReactiveUI.Avalonia and ReactiveUI.Fody with source generators. -->
-    <PackageReference Include="Avalonia" Version="11.3.22" />
+    <PackageReference Include="Avalonia" Version="11.3.23" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.22" />
     
     <PackageReference Include="Avalonia.Controls.ItemsRepeater" Version="11.1.5" />
