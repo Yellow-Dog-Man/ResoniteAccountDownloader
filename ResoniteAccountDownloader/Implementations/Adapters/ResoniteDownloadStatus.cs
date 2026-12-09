@@ -10,14 +10,16 @@ namespace ResoniteAccountDownloader.Models;
 public class ResoniteDownloadStatus : RefreshableModel, IAccountDownloadStatus
 {
     private AccountMigrationStatus _status;
-    public ResoniteDownloadStatus(AccountMigrationStatus status)
+    private readonly AssetDownloadCounter? _assets;
+    public ResoniteDownloadStatus(AccountMigrationStatus status, AssetDownloadCounter? assets = null)
     {
         _status = status;
+        _assets = assets;
         _UserVariablesStatus = new ResoniteVariableDownloadStatus(_status.UserVariablesStatus);
         _UserRecordsStatus = new ResoniteRecordDownloadStatus(_status.UserRecordsStatus);
     }
 
-    public int AssetsSkipped { get => _status.MissingAssets.Count; set { } }
+    public int AssetsSkipped { get => _status.MissingAssets.Count + (_assets?.Failed ?? 0); set { } }
     public DateTimeOffset? CompletedOn { get => _status.CompletedOn; set { } }
     public string CurrentlyDownloadingItem { get => _status.CurrentlyMigratingItem; set { } }
     public string CurrentlyDownloadingName { get => _status.CurrentlyMigratingName; set { } }
@@ -41,9 +43,9 @@ public class ResoniteDownloadStatus : RefreshableModel, IAccountDownloadStatus
     public TimeSpan? TotalTime => _status.TotalTime;
 
 
-    // Not supported by resonite
-    public int TotalAssetCount { get => -1; set { } }
-    public int TotalDownloadedAssetCount { get => -1; set { } }
+    // SkyFrost doesn't count assets for local downloads, so these come from the app's own counter.
+    public int TotalAssetCount { get => _assets?.Total ?? 0; set { } }
+    public int TotalDownloadedAssetCount { get => _assets?.Completed ?? 0; set { } }
 
     private ResoniteRecordDownloadStatus _UserRecordsStatus;
     public IRecordDownloadStatus UserRecordsStatus
