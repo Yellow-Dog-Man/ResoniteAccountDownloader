@@ -80,46 +80,114 @@ public class ResoniteAccountDownloadManager : IAccountDownloader
         this.Logger.LogInformation("With config {config}", config);
         CancelTokenSource = new CancellationTokenSource();
 
-        var libraryConfig = CreateConfigFromIAccountDownloadConfig(config);
+        LocalAccountDataStore? local = null;
+        try
+        {
+            var libraryConfig = CreateConfigFromIAccountDownloadConfig(config);
 
-        // We do not include the user's username here as Resonite Account Downloader takes care of this.
-        // It'll store items owned by a user in a folder based on their User ID.
-        var local = new LocalAccountDataStore(Interface.Platform, Interface.CurrentUser.Id, config.FilePath, config.FilePath + "/Assets");
-        Controller = new AccountTransferController(new CloudAccountDataStore(Interface, LogFactory.CreateLogger<CloudAccountDataStore>()), local, IdGen.CreateId(), libraryConfig);
-        Controller.ProgressMessagePosted += SurfaceProgressMessage;
+            // We do not include the user's username here as Resonite Account Downloader takes care of this.
+            // It'll store items owned by a user in a folder based on their User ID.
+            local = new LocalAccountDataStore(Interface.Platform, Interface.CurrentUser.Id, config.FilePath, config.FilePath + "/Assets");
+            var cloud = new CancellableCloudAccountDataStore(Interface, CancelTokenSource.Token, LogFactory.CreateLogger<CloudAccountDataStore>());
+            Controller = new AccountTransferController(cloud, local, IdGen.CreateId(), libraryConfig)
+            {
+                // SkyFrost.Base leaves this null, and Transfer() reads it for every group it downloads.
+                GroupsCompleted = new HashSet<string>(),
+            };
+            Controller.ProgressMessagePosted += SurfaceProgressMessage;
 
-        // Wrap the Status Model.
-        _Status = new ResoniteDownloadStatus(Controller!.Status);
+            // Wrap the Status Model.
+            _Status = new ResoniteDownloadStatus(Controller.Status);
 
-        StatsTimer.Start();
+            StatsTimer.Start();
 
-        var res = await StartDownload();
+            var res = await StartDownload(local);
 
-        // Log a status report
-        if (Status != null)
-            Logger.LogInformation(Status.GenerateReport());
+            // Log a status report
+            if (Status != null)
+                Logger.LogInformation(Status.GenerateReport());
 
-        return res;
+            return res;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Download failed with an unexpected exception");
+            if (local != null)
+                await StopBackgroundDownloads(local);
+
+            return new ResoniteIDownloadResult
+            {
+                Result = DownloadResultType.Error,
+                Error = ex.Message,
+                Exception = ex,
+            };
+        }
+        finally
+        {
+            StatsTimer.Stop();
+        }
     }
 
-    private async Task<IDownloadResult> StartDownload()
+    private async Task<IDownloadResult> StartDownload(LocalAccountDataStore local)
     {
         var result = await Controller!.Transfer(CancelTokenSource!.Token);
         this.Logger.LogInformation("Download Finished with result: {result}", result);
 
         StatsTimer.Stop();
 
-        if (!result)
-        {
-            this.Logger.LogError(Controller?.Status?.Error);
-        }
+        // Read this before stopping the background downloads, which cancels the token itself.
+        var wasCancelled = CancelTokenSource.IsCancellationRequested;
 
-        var downloadResult = new ResoniteIDownloadResult
+        if (result)
+            return new ResoniteIDownloadResult { Result = DownloadResultType.Sucessful };
+
+        // On success the controller finishes the asset queue itself. On failure or cancellation it does not,
+        // so stop it here or it keeps downloading after we report the result.
+        await StopBackgroundDownloads(local);
+
+        if (wasCancelled)
+            return new ResoniteIDownloadResult { Result = DownloadResultType.Cancelled };
+
+        var error = Controller.Status?.Error;
+        this.Logger.LogError("Download failed: {error}", error);
+
+        return new ResoniteIDownloadResult
         {
-            Result = result ? DownloadResultType.Sucessful : (CancelTokenSource.IsCancellationRequested ? DownloadResultType.Cancelled : DownloadResultType.Error)
+            Result = DownloadResultType.Error,
+            Error = SummariseError(error),
         };
+    }
 
-        return downloadResult;
+    private async Task StopBackgroundDownloads(LocalAccountDataStore local)
+    {
+        if (Controller != null)
+            Controller.ProgressMessagePosted -= SurfaceProgressMessage;
+
+        if (CancelTokenSource != null && !CancelTokenSource.IsCancellationRequested)
+            CancelTokenSource.Cancel();
+
+        Logger.LogInformation("Stopping queued asset downloads");
+        try
+        {
+            // Every queued job now fails at once, so this only waits for downloads that were already in progress.
+            await local.Complete().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Error while stopping queued asset downloads");
+        }
+        Logger.LogInformation("Queued asset downloads stopped");
+    }
+
+    // The controller stores the whole exception text, stack trace included. Show only its first line to the user;
+    // the full text is in the log.
+    private static string SummariseError(string? error)
+    {
+        if (string.IsNullOrWhiteSpace(error))
+            return Res.Errors_UnknownError;
+
+        var firstLine = error.Split('\n', 2)[0].Trim();
+        return string.IsNullOrEmpty(firstLine) ? Res.Errors_UnknownError : firstLine;
     }
 
     private static AccountMigrationConfig CreateConfigFromIAccountDownloadConfig(IAccountDownloadConfig config)

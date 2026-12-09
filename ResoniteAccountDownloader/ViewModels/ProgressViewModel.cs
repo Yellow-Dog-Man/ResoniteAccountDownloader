@@ -8,6 +8,8 @@ using System.Reactive;
 using System.Reactive.Linq;
 using System.Threading.Tasks;
 using AccountOperationUtilities.Interfaces;
+using Microsoft.Extensions.Logging;
+using ResoniteAccountDownloader.Models;
 
 namespace ResoniteAccountDownloader.ViewModels;
 
@@ -46,10 +48,15 @@ public class ProgressViewModel : ViewModelBase
     // Non-UI Stuff
     private IAppCloudService CloudService { get; }
     private IAccountDownloader Downloader { get; }
+    private ILogger Logger { get; }
 
-    public ProgressViewModel(IScreen hostScreen, IViewModelFactory viewModels, IAppCloudService cloudService, IAccountDownloader downloader, IAccountDownloadConfig config)
+    // Released when the download ends, so a finished download no longer handles the main window closing.
+    private readonly IDisposable _windowCloseHandler;
+
+    public ProgressViewModel(IScreen hostScreen, IViewModelFactory viewModels, IAppCloudService cloudService, IAccountDownloader downloader, IAccountDownloadConfig config, ILogger<ProgressViewModel> logger)
         : base(hostScreen, viewModels)
     {
+        Logger = logger;
         CloudService = cloudService;
         Downloader = downloader;
 
@@ -63,7 +70,7 @@ public class ProgressViewModel : ViewModelBase
         Cancel = ReactiveCommand.CreateFromTask(() => CancelDownload());
         Config = config;
 
-        GlobalInteractions.OnMainWindowClose.RegisterHandler(async input =>
+        _windowCloseHandler = GlobalInteractions.OnMainWindowClose.RegisterHandler(async input =>
         {
             // If the user closes the window and we're running a download
             // Ask the user if they want to cancel the download
@@ -84,13 +91,31 @@ public class ProgressViewModel : ViewModelBase
     private async Task StartDownload(IAccountDownloadConfig config)
     {
         IsRunning = true;
-        var res = await Downloader.Start(config);
-        await DownloadComplete(res);
+        IDownloadResult res;
+        try
+        {
+            res = await Downloader.Start(config);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Download failed with an unexpected exception");
+            res = new ResoniteIDownloadResult { Result = DownloadResultType.Error, Error = ex.Message, Exception = ex };
+        }
+
+        try
+        {
+            await DownloadComplete(res);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error while handling the end of the download");
+        }
     }
 
     private async Task DownloadComplete(IDownloadResult result)
     {
         IsRunning = false;
+        _windowCloseHandler.Dispose();
         switch(result.Result)
         {
             case DownloadResultType.Sucessful:
@@ -114,7 +139,7 @@ public class ProgressViewModel : ViewModelBase
 
     private async Task HandleFailure(IDownloadResult result)
     {
-        await GlobalInteractions.ShowMessageBox.Handle(new MessageBoxRequest(string.Format(Res.Errors_DownloadFailure, result.Error)));
+        await GlobalInteractions.ShowMessageBox.Handle(new MessageBoxRequest(string.Format(Res.Errors_DownloadFailure, string.IsNullOrWhiteSpace(result.Error) ? Res.Errors_UnknownError : result.Error)));
         await Navigate<GettingStartedViewModel>();
     }
 
