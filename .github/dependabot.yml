@@ -13,13 +13,19 @@ updates:
       # Avalonia 12 needs a migration (ReactiveUI.Avalonia, no ReactiveUI.Fody); partial bumps crash at startup.
       - dependency-name: "Avalonia*"
         update-types: ["version-update:semver-major"]
+      # 3.8 and later target Avalonia 12.
       - dependency-name: "AsyncImageLoader.Avalonia"
-        update-types: ["version-update:semver-major"]
+        versions: [">= 3.8.0"]
       - dependency-name: "MessageBox.Avalonia"
         update-types: ["version-update:semver-major"]
       # 0.11 targets Avalonia 12.
       - dependency-name: "Deadpikle.AvaloniaProgressRing"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    groups:
+      # Avalonia packages must stay on the same version, so bump them in one pull request.
+      avalonia:
+        patterns:
+          - "Avalonia*"
 
   - package-ecosystem: github-actions
     directory: /
