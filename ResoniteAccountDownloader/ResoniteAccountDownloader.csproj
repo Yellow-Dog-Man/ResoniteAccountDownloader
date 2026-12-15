@@ -71,7 +71,7 @@
     <PackageReference Include="ReactiveUI.Validation" Version="4.1.1" />
     <PackageReference Include="PropertyChanged.Fody" Version="4.1.0" PrivateAssets="All" />
 
-    <PackageReference Include="Splat" Version="15.5.3" />
+    <PackageReference Include="Splat" Version="23.1.0" />
 
     <!-- Dependency Injection -->
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.12" />
