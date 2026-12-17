@@ -37,6 +37,9 @@ Thanks for your interest in contributing, there are several ways you can contrib
 
 We appreciate any contributions, you'll get added to our [Contributor](#contributors) list for pretty much any activity.
 
+### Generative AI contribution policy
+Any contributions to this and other `Yellow-Dog-Man` public repositories must follow our code contribution policy. Please read the policy here before contributing: https://policies.resonite.com/CodeContributorAI_Policy
+
 ## Localization
 We'd love help with localization.
 
